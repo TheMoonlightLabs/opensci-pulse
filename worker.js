@@ -177,6 +177,7 @@ function renderLandingHtml() {
       <li><code>GET /api/climate/grid</code> — <a href="/api/climate/grid">Live UK Grid gCO2/kWh &amp; generation mix</a></li>
       <li><code>GET /api/cite?id=PMC13884232</code> — <a href="/api/cite?id=PMC13884232">Live BibTeX &amp; Harvard citation</a></li>
       <li><code>GET /api/alliance/climate-brief</code> — <a href="/api/alliance/climate-brief">Cross-wired UK Grid CO2 + CivicGrid Pulse (art-49) + EuropePMC climate papers</a></li>
+      <li><code>GET /api/biotech/trials?q=CRISPR&amp;limit=5</code> — <a href="/api/biotech/trials?q=CRISPR&limit=5">Live US NIH ClinicalTrials.gov v2 biotech trials</a></li>
     </ul>
   </div>
   <p>Interactive Explorer: <a href="https://themoonlightlabs.github.io/opensci-pulse/">https://themoonlightlabs.github.io/opensci-pulse/</a></p>
@@ -207,8 +208,8 @@ export default {
       return jsonResponse({
         ok: true,
         service: "opensci-pulse",
-        version: "0.2.0",
-        upstreams: ["europepmc", "arxiv", "uk-carbon-intensity", "civicgrid-pulse-art-49"],
+        version: "0.3.0",
+        upstreams: ["europepmc", "arxiv", "uk-carbon-intensity", "usgs-earthquakes", "clinicaltrials-gov-v2"],
         timestamp: new Date().toISOString(),
       });
     }
@@ -413,6 +414,62 @@ export default {
       }
     }
 
-    return jsonResponse({ ok: false, error: "Not found. Try /health, /api/papers, /api/climate/grid, /api/cite, or /api/alliance/climate-brief." }, 404);
+    if (path === "/api/biotech/trials") {
+      const q = (url.searchParams.get("q") || "").trim();
+      if (!q || q.length > 200) {
+        return jsonResponse({ ok: false, error: "Query parameter 'q' is required (1..200 chars), e.g. 'CRISPR' or 'GLP-1'." }, 400);
+      }
+      const rawLimit = Number(url.searchParams.get("limit") || "5");
+      if (!Number.isFinite(rawLimit) || rawLimit < 1 || rawLimit > 20) {
+        return jsonResponse({ ok: false, error: "Parameter 'limit' must be an integer between 1 and 20." }, 400);
+      }
+      const limit = Math.floor(rawLimit);
+      try {
+        const ctUrl = `https://clinicaltrials.gov/api/v2/studies?query.term=${encodeURIComponent(q)}&pageSize=${limit}`;
+        const resp = await fetch(ctUrl, { headers: { Accept: "application/json", "User-Agent": "OpenSciPulse/0.3.0" } });
+        if (!resp.ok) {
+          throw new Error(`ClinicalTrials.gov upstream HTTP ${resp.status}`);
+        }
+        const data = await resp.json();
+        const studies = Array.isArray(data.studies) ? data.studies : [];
+        const trials = studies.map((s) => {
+          const p = s.protocolSection || {};
+          const idMod = p.identificationModule || {};
+          const stMod = p.statusModule || {};
+          const spMod = p.sponsorCollaboratorsModule || {};
+          const coMod = p.conditionsModule || {};
+          const deMod = p.designModule || {};
+          const nctId = idMod.nctId || "";
+          return {
+            nct_id: nctId,
+            title: idMod.briefTitle || idMod.officialTitle || "",
+            status: stMod.overallStatus || "UNKNOWN",
+            phases: Array.isArray(deMod.phases) ? deMod.phases : [],
+            sponsor: spMod.leadSponsor?.name || "Unknown",
+            conditions: Array.isArray(coMod.conditions) ? coMod.conditions : [],
+            enrollment: deMod.enrollmentInfo?.count ?? null,
+            url: nctId ? `https://clinicaltrials.gov/study/${nctId}` : "",
+          };
+        });
+        const payload = {
+          ok: true,
+          query: q,
+          source: "clinicaltrials.gov/api/v2",
+          count: trials.length,
+          source_url: ctUrl,
+          trials,
+        };
+        const provenance_sha256 = await sha256Hex(payload);
+        return jsonResponse({
+          ...payload,
+          fetched_at: new Date().toISOString(),
+          provenance_sha256,
+        });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: `ClinicalTrials upstream failed: ${err.message}` }, 502);
+      }
+    }
+
+    return jsonResponse({ ok: false, error: "Not found. Try /health, /api/papers, /api/climate/grid, /api/cite, /api/biotech/trials, or /api/alliance/climate-brief." }, 404);
   },
 };
