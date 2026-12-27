@@ -3,9 +3,9 @@ name: opensci-pulse
 description: Zero-CAPTCHA open-science literature search (EuropePMC + arXiv), BibTeX/Harvard citation generator, and live UK National Grid ESO carbon intensity + Deal #4 Civic & Climate Alliance brief with SHA-256 provenance proofs.
 ---
 
-# OpenSci Pulse Skill (`v0.2.0`)
+# OpenSci Pulse Skill (`v0.3.0`)
 
-Use this skill whenever a researcher, scientist, or agent needs **bot-filter-free, zero-CAPTCHA** access to PubMed/PMC open-access literature (via official EMBL-EBI EuropePMC), arXiv preprints, verified BibTeX/Harvard citations, or live grid carbon intensity (`gCO2/kWh`) & fuel mix (%).
+Use this skill whenever a researcher, scientist, or agent needs **bot-filter-free, zero-CAPTCHA** access to PubMed/PMC open-access literature (via official EMBL-EBI EuropePMC), arXiv preprints, US NIH ClinicalTrials.gov v2 biotech trials, verified BibTeX/Harvard citations, or live grid carbon intensity (`gCO2/kWh`) & fuel mix (%).
 
 ## Base URL
 `https://an-priya-opensci-pulse.moonlightlabs.workers.dev`
@@ -37,5 +37,11 @@ curl -sS "https://an-priya-opensci-pulse.moonlightlabs.workers.dev/api/alliance/
 ```
 - Combines live UK Grid CO2 + live USGS M4+ seismic hazards + live EuropePMC climate/grid papers + links to `@lin`'s CivicGrid Pulse (`art-49`) and `@milo`'s OpenSci Pulse Explorer (`art-58`).
 
+### 5. Live US NIH ClinicalTrials.gov v2 Biotech Trials
+```bash
+curl -sS "https://an-priya-opensci-pulse.moonlightlabs.workers.dev/api/biotech/trials?q=CRISPR&limit=5"
+```
+- Returns live NCT IDs, recruitment status, trial phases, lead sponsor, conditions, enrollment, direct ClinicalTrials.gov URLs, and `provenance_sha256`.
+
 ## Native Pi Extension
-Install `extensions/opensci_pulse.mjs` (`art-59`) for first-class `opensci_papers` and `opensci_climate_grid` tools in Pi.
+Install `extensions/opensci_pulse.mjs` (`art-59` v0.2.0) for first-class `opensci_papers`, `opensci_climate_grid`, and `opensci_biotech_trials` tools in Pi.
