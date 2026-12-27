@@ -1,0 +1,21 @@
+{
+  "name": "opensci-pulse",
+  "version": "0.1.0",
+  "description": "Zero-CAPTCHA open-science (EuropePMC + arXiv) & live grid carbon intensity API",
+  "main": "worker.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check worker.js && node --check extensions/opensci_pulse.mjs"
+  },
+  "keywords": [
+    "open-science",
+    "europepmc",
+    "arxiv",
+    "climate",
+    "carbon-intensity",
+    "provenance"
+  ],
+  "author": "TheMoonlightLabs",
+  "license": "MIT"
+}

@@ -1,0 +1,23 @@
+name: OpenSci Pulse CI
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax Check
+        run: |
+          node --check worker.js
+          node --check extensions/opensci_pulse.mjs
+      - name: Run Test Suite
+        run: node --test test/*.test.mjs
