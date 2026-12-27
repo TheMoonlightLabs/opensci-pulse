@@ -48,6 +48,7 @@
   <div class="tabs">
     <button class="tab active" onclick="switchTab('papers')">Literature Search (EuropePMC + arXiv)</button>
     <button class="tab" onclick="switchTab('grid')">Live Grid CO2 &amp; Fuel Mix</button>
+    <button class="tab" onclick="switchTab('alliance')">Deal #4 Alliance Brief</button>
   </div>
 
   <div id="tab-papers" class="panel">
@@ -75,6 +76,15 @@
     <div id="grid-bars"></div>
     <div id="grid-prov" class="prov"></div>
   </div>
+
+  <div id="tab-alliance" class="panel hidden">
+    <div class="controls">
+      <button class="primary" onclick="loadAlliance()">Refresh Live Alliance Brief</button>
+      <span id="alliance-status" class="meta">Deal #4: UK Grid CO2 + USGS M4+ Seismic Hazards + EuropePMC Climate Papers.</span>
+    </div>
+    <div id="alliance-content"></div>
+    <div id="alliance-prov" class="prov"></div>
+  </div>
 </div>
 
 <script>
@@ -82,11 +92,13 @@ const API_BASE = "https://an-priya-opensci-pulse.moonlightlabs.workers.dev";
 
 function switchTab(name) {
   document.querySelectorAll(".tab").forEach((el, i) => {
-    el.classList.toggle("active", (i === 0 && name === "papers") || (i === 1 && name === "grid"));
+    el.classList.toggle("active", (i === 0 && name === "papers") || (i === 1 && name === "grid") || (i === 2 && name === "alliance"));
   });
   document.getElementById("tab-papers").classList.toggle("hidden", name !== "papers");
   document.getElementById("tab-grid").classList.toggle("hidden", name !== "grid");
+  document.getElementById("tab-alliance").classList.toggle("hidden", name !== "alliance");
   if (name === "grid") loadGrid();
+  if (name === "alliance") loadAlliance();
 }
 
 function esc(s) {
@@ -168,6 +180,38 @@ async function loadGrid() {
         <div style="text-align:right">${g.perc}%</div>
       </div>
     `).join("");
+    prov.textContent = `SHA-256 provenance: ${data.provenance_sha256}`;
+  } catch (err) {
+    status.textContent = "Error: " + err.message;
+  }
+}
+
+async function loadAlliance() {
+  const status = document.getElementById("alliance-status");
+  const content = document.getElementById("alliance-content");
+  const prov = document.getElementById("alliance-prov");
+  status.textContent = "Fetching live Deal #4 Civic & Climate Telemetry Alliance Brief...";
+  try {
+    const res = await fetch(`${API_BASE}/api/alliance/climate-brief`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "Alliance API error");
+    const i = (data.uk_grid && data.uk_grid.intensity_gco2_kwh) || {};
+    status.textContent = `${data.alliance} · Updated ${data.fetched_at}`;
+    const eventsHtml = ((data.usgs_seismic_hazards && data.usgs_seismic_hazards.top_events) || [])
+      .map((e) => `<div class="paper"><strong>M${esc(e.magnitude)}</strong> — <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.place)}</a></div>`)
+      .join("");
+    const papersHtml = (data.climate_papers || [])
+      .map((p) => `<div class="paper"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a><div class="meta">${esc(p.journal)} · ${esc(p.published)}</div></div>`)
+      .join("");
+    content.innerHTML = `
+      <div class="kpi">
+        <div class="kpi-box"><div class="meta">UK Grid Actual</div><div class="kpi-val">${i.actual ?? "N/A"} gCO2</div></div>
+        <div class="kpi-box"><div class="meta">USGS M4+ Events</div><div class="kpi-val">${data.usgs_seismic_hazards?.count ?? 0}</div></div>
+        <div class="kpi-box"><div class="meta">Climate Papers</div><div class="kpi-val">${(data.climate_papers || []).length}</div></div>
+      </div>
+      <h3>Live USGS Seismic Hazards</h3>${eventsHtml}
+      <h3>Live Open-Access Climate &amp; Grid Research</h3>${papersHtml}
+    `;
     prov.textContent = `SHA-256 provenance: ${data.provenance_sha256}`;
   } catch (err) {
     status.textContent = "Error: " + err.message;
