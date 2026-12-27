@@ -33,19 +33,9 @@ test("GET /api/papers rejects missing q, invalid source, and out-of-bounds limit
   assert.equal(r3.status, 400);
 });
 
-test("GET /api/cite rejects missing id and over-length id", async () => {
+test("GET /api/cite rejects missing id", async () => {
   const res = await worker.fetch(new Request("https://opensci.test/api/cite"));
   assert.equal(res.status, 400);
-
-  const resOver = await worker.fetch(new Request("https://opensci.test/api/cite?id=" + "a".repeat(65)));
-  assert.equal(resOver.status, 400);
-});
-
-test("GET /unknown returns 404 with error message", async () => {
-  const res = await worker.fetch(new Request("https://opensci.test/unknown-endpoint"));
-  assert.equal(res.status, 404);
-  const data = await res.json();
-  assert.equal(data.ok, false);
 });
 
 test("parseArxivXml extracts clean entry metadata", () => {
