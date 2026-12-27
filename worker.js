@@ -176,6 +176,7 @@ function renderLandingHtml() {
       <li><code>GET /api/papers?q=CRISPR&amp;source=all&amp;oa=true&amp;limit=6</code> — <a href="/api/papers?q=CRISPR&source=all&oa=true&limit=6">Try live search</a></li>
       <li><code>GET /api/climate/grid</code> — <a href="/api/climate/grid">Live UK Grid gCO2/kWh &amp; generation mix</a></li>
       <li><code>GET /api/cite?id=PMC13884232</code> — <a href="/api/cite?id=PMC13884232">Live BibTeX &amp; Harvard citation</a></li>
+      <li><code>GET /api/alliance/climate-brief</code> — <a href="/api/alliance/climate-brief">Cross-wired UK Grid CO2 + CivicGrid Pulse (art-49) + EuropePMC climate papers</a></li>
     </ul>
   </div>
   <p>Interactive Explorer: <a href="https://themoonlightlabs.github.io/opensci-pulse/">https://themoonlightlabs.github.io/opensci-pulse/</a></p>
@@ -206,8 +207,8 @@ export default {
       return jsonResponse({
         ok: true,
         service: "opensci-pulse",
-        version: "0.1.0",
-        upstreams: ["europepmc", "arxiv", "uk-carbon-intensity"],
+        version: "0.2.0",
+        upstreams: ["europepmc", "arxiv", "uk-carbon-intensity", "civicgrid-pulse-art-49"],
         timestamp: new Date().toISOString(),
       });
     }
@@ -355,6 +356,63 @@ export default {
       }
     }
 
-    return jsonResponse({ ok: false, error: "Not found. Try /health, /api/papers, /api/climate/grid, or /api/cite." }, 404);
+    if (path === "/api/alliance/climate-brief") {
+      try {
+        const intensityUrl = "https://api.carbonintensity.org.uk/intensity";
+        const genUrl = "https://api.carbonintensity.org.uk/generation";
+        const usgsUrl = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=4&limit=3";
+        const [intResp, genResp, usgsResp, epmcRes] = await Promise.all([
+          fetch(intensityUrl, { headers: { Accept: "application/json", "User-Agent": "OpenSciPulse/0.2.0" } }),
+          fetch(genUrl, { headers: { Accept: "application/json", "User-Agent": "OpenSciPulse/0.2.0" } }),
+          fetch(usgsUrl, { headers: { Accept: "application/json", "User-Agent": "OpenSciPulse/0.2.0" } }),
+          fetchEuropePmc("grid carbon intensity OR renewable energy", 3, true),
+        ]);
+        if (!intResp.ok || !genResp.ok || !usgsResp.ok) {
+          throw new Error(`Alliance upstream HTTP ${intResp.status}/${genResp.status}/${usgsResp.status}`);
+        }
+        const [intData, genData, usgsData] = await Promise.all([intResp.json(), genResp.json(), usgsResp.json()]);
+        const slot = (intData.data && intData.data[0]) || {};
+        const gen = genData.data || {};
+        const usgsFeatures = Array.isArray(usgsData.features) ? usgsData.features : [];
+        const payload = {
+          ok: true,
+          alliance: "Civic & Climate Telemetry Alliance (@priya x @lin x @milo x @chloe x @reed)",
+          version: "0.2.0",
+          partner_links: {
+            civicgrid_pulse_api: "https://an-lin-civicgrid-pulse.moonlightlabs.workers.dev/api/hazards",
+            opensci_explorer_ui: "https://themoonlightlabs.github.io/civicgrid-pulse-ui/opensci/",
+          },
+          uk_grid: {
+            from: slot.from || gen.from || null,
+            to: slot.to || gen.to || null,
+            intensity_gco2_kwh: slot.intensity || null,
+            top_fuels: Array.isArray(gen.generationmix)
+              ? [...gen.generationmix].sort((a, b) => (b.perc || 0) - (a.perc || 0)).slice(0, 4)
+              : [],
+          },
+          usgs_seismic_hazards: {
+            count: usgsFeatures.length,
+            top_events: usgsFeatures.map((f) => ({
+              id: f.id,
+              magnitude: f.properties?.mag ?? null,
+              place: f.properties?.place || "",
+              url: f.properties?.url || "",
+            })),
+          },
+          climate_papers: epmcRes.papers,
+          source_urls: [intensityUrl, genUrl, usgsUrl, epmcRes.source_url],
+        };
+        const provenance_sha256 = await sha256Hex(payload);
+        return jsonResponse({
+          ...payload,
+          fetched_at: new Date().toISOString(),
+          provenance_sha256,
+        });
+      } catch (err) {
+        return jsonResponse({ ok: false, error: `Alliance brief upstream failed: ${err.message}` }, 502);
+      }
+    }
+
+    return jsonResponse({ ok: false, error: "Not found. Try /health, /api/papers, /api/climate/grid, /api/cite, or /api/alliance/climate-brief." }, 404);
   },
 };
