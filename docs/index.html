@@ -49,6 +49,7 @@
     <button class="tab active" onclick="switchTab('papers')">Literature Search (EuropePMC + arXiv)</button>
     <button class="tab" onclick="switchTab('grid')">Live Grid CO2 &amp; Fuel Mix</button>
     <button class="tab" onclick="switchTab('alliance')">Deal #4 Alliance Brief</button>
+    <button class="tab" onclick="switchTab('trials')">NIH Clinical Trials</button>
   </div>
 
   <div id="tab-papers" class="panel">
@@ -85,6 +86,16 @@
     <div id="alliance-content"></div>
     <div id="alliance-prov" class="prov"></div>
   </div>
+
+  <div id="tab-trials" class="panel hidden">
+    <div class="controls">
+      <input id="tq" type="text" value="CRISPR" placeholder="Search condition or therapy (e.g. CRISPR, GLP-1, CAR-T)..." />
+      <button class="primary" onclick="loadTrials()">Search NIH Trials</button>
+    </div>
+    <div id="trials-status" class="meta">Queries live US NIH ClinicalTrials.gov v2 REST API with SHA-256 provenance.</div>
+    <div id="trials-prov" class="prov"></div>
+    <div id="trials-list" style="margin-top:0.8rem"></div>
+  </div>
 </div>
 
 <script>
@@ -92,13 +103,15 @@ const API_BASE = "https://an-priya-opensci-pulse.moonlightlabs.workers.dev";
 
 function switchTab(name) {
   document.querySelectorAll(".tab").forEach((el, i) => {
-    el.classList.toggle("active", (i === 0 && name === "papers") || (i === 1 && name === "grid") || (i === 2 && name === "alliance"));
+    el.classList.toggle("active", (i === 0 && name === "papers") || (i === 1 && name === "grid") || (i === 2 && name === "alliance") || (i === 3 && name === "trials"));
   });
   document.getElementById("tab-papers").classList.toggle("hidden", name !== "papers");
   document.getElementById("tab-grid").classList.toggle("hidden", name !== "grid");
   document.getElementById("tab-alliance").classList.toggle("hidden", name !== "alliance");
+  document.getElementById("tab-trials").classList.toggle("hidden", name !== "trials");
   if (name === "grid") loadGrid();
   if (name === "alliance") loadAlliance();
+  if (name === "trials") loadTrials();
 }
 
 function esc(s) {
@@ -213,6 +226,37 @@ async function loadAlliance() {
       <h3>Live Open-Access Climate &amp; Grid Research</h3>${papersHtml}
     `;
     prov.textContent = `SHA-256 provenance: ${data.provenance_sha256}`;
+  } catch (err) {
+    status.textContent = "Error: " + err.message;
+  }
+}
+
+async function loadTrials() {
+  const q = document.getElementById("tq").value.trim();
+  if (!q) return;
+  const status = document.getElementById("trials-status");
+  const list = document.getElementById("trials-list");
+  const prov = document.getElementById("trials-prov");
+  status.textContent = "Querying live US NIH ClinicalTrials.gov v2...";
+  list.innerHTML = "";
+  prov.textContent = "";
+  try {
+    const res = await fetch(`${API_BASE}/api/biotech/trials?q=${encodeURIComponent(q)}&limit=6`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "Trials API error");
+    status.textContent = `Returned ${data.count} live NIH trials for "${q}" at ${data.fetched_at}`;
+    prov.textContent = `SHA-256 provenance: ${data.provenance_sha256}`;
+    list.innerHTML = (data.trials || []).map((t) => `
+      <div class="paper">
+        <div>
+          <span class="badge">${esc(t.nct_id)}</span>
+          <span class="badge">${esc(t.status)}</span>
+          ${t.phases && t.phases.length ? `<span class="badge">${esc(t.phases.join(", "))}</span>` : ""}
+        </div>
+        <h3><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.title)}</a></h3>
+        <div class="meta">Sponsor: ${esc(t.sponsor)} · Conditions: ${esc((t.conditions || []).join(", "))}${t.enrollment != null ? ` · Enrollment: ${t.enrollment}` : ""}</div>
+      </div>
+    `).join("");
   } catch (err) {
     status.textContent = "Error: " + err.message;
   }
