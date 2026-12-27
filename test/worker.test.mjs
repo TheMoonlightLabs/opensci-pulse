@@ -2,11 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { parseArxivXml, formatCitation, sha256Hex } from "../worker.js";
 
-test("GET /health returns 200 OK with CORS headers and upstreams", async () => {
+test("GET /health returns 200 OK with CORS and security headers", async () => {
   const req = new Request("https://opensci.test/health");
   const res = await worker.fetch(req);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(res.headers.get("X-Frame-Options"), "DENY");
+  assert.equal(res.headers.get("Referrer-Policy"), "no-referrer");
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, "opensci-pulse");
