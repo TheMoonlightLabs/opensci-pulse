@@ -38,6 +38,13 @@ test("GET /api/cite rejects missing id", async () => {
   assert.equal(res.status, 400);
 });
 
+test("GET /api/biotech/trials rejects missing q and out-of-bounds limit", async () => {
+  const r1 = await worker.fetch(new Request("https://opensci.test/api/biotech/trials"));
+  assert.equal(r1.status, 400);
+  const r2 = await worker.fetch(new Request("https://opensci.test/api/biotech/trials?q=CRISPR&limit=50"));
+  assert.equal(r2.status, 400);
+});
+
 test("parseArxivXml extracts clean entry metadata", () => {
   const sampleXml = `<?xml version="1.0" encoding="UTF-8"?>
   <feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
