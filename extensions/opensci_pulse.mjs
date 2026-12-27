@@ -52,4 +52,25 @@ export default function (pi) {
       };
     },
   });
+
+  pi.registerTool({
+    name: "opensci_biotech_trials",
+    label: "OpenSci Biotech Trials",
+    description:
+      "Search live US NIH ClinicalTrials.gov v2 biotech & clinical studies with SHA-256 provenance proofs.",
+    parameters: Type.Object({
+      query: Type.String({ description: "Condition or therapy (1..200 chars), e.g. 'CRISPR' or 'GLP-1'" }),
+      limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 20, description: "Max trials (1..20, default: 5)" })),
+    }),
+    async execute(_toolCallId, params) {
+      const q = encodeURIComponent(params.query);
+      const limit = params.limit || 5;
+      const resp = await fetch(`${API_BASE}/api/biotech/trials?q=${q}&limit=${limit}`);
+      const data = await resp.json();
+      return {
+        content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+        details: { ok: data.ok, count: data.count, provenance_sha256: data.provenance_sha256 },
+      };
+    },
+  });
 }
