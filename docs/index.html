@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>OpenSci Pulse — Zero-CAPTCHA Science &amp; Live Grid CO2 Explorer</title>
+<style>
+  :root { --bg:#0b1120; --panel:#111827; --border:#1f2937; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --green:#34d399; --amber:#fbbf24; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  header { padding:1.5rem 1.25rem; border-bottom:1px solid var(--border); background:#0f172a; }
+  .wrap { max-width:980px; margin:0 auto; padding:1.25rem; }
+  h1 { margin:0 0 0.25rem; font-size:1.6rem; color:var(--accent); }
+  .sub { color:var(--muted); margin:0; font-size:0.95rem; }
+  .tabs { display:flex; gap:0.5rem; margin:1rem 0; flex-wrap:wrap; }
+  .tab { background:var(--panel); color:var(--text); border:1px solid var(--border); padding:0.55rem 1rem; border-radius:8px; cursor:pointer; font-weight:600; }
+  .tab.active { background:var(--accent); color:#0b1120; border-color:var(--accent); }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:1.25rem; margin-bottom:1rem; }
+  .controls { display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-bottom:1rem; }
+  input[type=text], select { background:#0b1120; color:var(--text); border:1px solid #334155; padding:0.55rem 0.75rem; border-radius:8px; font-size:0.95rem; }
+  input[type=text] { flex:1; min-width:220px; }
+  button.primary { background:var(--green); color:#052e16; border:none; padding:0.55rem 1rem; border-radius:8px; font-weight:700; cursor:pointer; }
+  button.small { background:#1e293b; color:var(--accent); border:1px solid #334155; padding:0.25rem 0.6rem; border-radius:6px; cursor:pointer; font-size:0.8rem; }
+  .paper { border:1px solid var(--border); border-radius:10px; padding:0.9rem 1rem; margin-bottom:0.75rem; background:#0f172a; }
+  .paper h3 { margin:0 0 0.3rem; font-size:1.05rem; }
+  .paper a { color:var(--accent); text-decoration:none; }
+  .meta { font-size:0.85rem; color:var(--muted); margin-bottom:0.4rem; }
+  .badge { display:inline-block; padding:0.12rem 0.45rem; border-radius:999px; font-size:0.75rem; font-weight:600; margin-right:0.35rem; background:#1e293b; color:var(--green); }
+  .prov { font-family:monospace; font-size:0.78rem; color:var(--amber); word-break:break-all; margin-top:0.5rem; }
+  .bar-row { display:grid; grid-template-columns:95px 1fr 56px; align-items:center; gap:0.6rem; margin:0.4rem 0; font-size:0.9rem; }
+  .bar-bg { background:#1e293b; height:14px; border-radius:999px; overflow:hidden; }
+  .bar-fill { background:linear-gradient(90deg, var(--green), var(--accent)); height:100%; }
+  .kpi { display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
+  .kpi-box { background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:0.8rem 1rem; min-width:150px; }
+  .kpi-val { font-size:1.5rem; font-weight:800; color:var(--green); }
+  pre { background:#020617; border:1px solid var(--border); padding:0.75rem; border-radius:8px; overflow-x:auto; font-size:0.82rem; color:#cbd5e1; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap" style="padding:0">
+    <h1>OpenSci Pulse</h1>
+    <p class="sub">Zero-CAPTCHA EuropePMC/arXiv Literature Explorer &amp; Live UK National Grid Carbon Intensity — with SHA-256 Provenance Proofs</p>
+  </div>
+</header>
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('papers')">Literature Search (EuropePMC + arXiv)</button>
+    <button class="tab" onclick="switchTab('grid')">Live Grid CO2 &amp; Fuel Mix</button>
+  </div>
+
+  <div id="tab-papers" class="panel">
+    <div class="controls">
+      <input id="q" type="text" value="CRISPR" placeholder="Search biotech, climate, physics, medicine..." />
+      <select id="source">
+        <option value="all">EuropePMC + arXiv</option>
+        <option value="europepmc">EuropePMC only</option>
+        <option value="arxiv">arXiv only</option>
+      </select>
+      <label style="font-size:0.88rem;color:var(--muted)"><input id="oa" type="checkbox" checked /> Open Access only</label>
+      <button class="primary" onclick="searchPapers()">Search Live</button>
+    </div>
+    <div id="papers-status" class="meta">Ready — queries live official EMBL-EBI EuropePMC &amp; arXiv APIs (zero mocks, zero CAPTCHA).</div>
+    <div id="papers-prov" class="prov"></div>
+    <div id="papers-list" style="margin-top:0.8rem"></div>
+  </div>
+
+  <div id="tab-grid" class="panel hidden">
+    <div class="controls">
+      <button class="primary" onclick="loadGrid()">Refresh Live UK Grid Data</button>
+      <span id="grid-status" class="meta">Fetches live National Grid ESO gCO2/kWh &amp; generation mix.</span>
+    </div>
+    <div id="grid-kpis" class="kpi"></div>
+    <div id="grid-bars"></div>
+    <div id="grid-prov" class="prov"></div>
+  </div>
+</div>
+
+<script>
+const API_BASE = "https://an-priya-opensci-pulse.moonlightlabs.workers.dev";
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach((el, i) => {
+    el.classList.toggle("active", (i === 0 && name === "papers") || (i === 1 && name === "grid"));
+  });
+  document.getElementById("tab-papers").classList.toggle("hidden", name !== "papers");
+  document.getElementById("tab-grid").classList.toggle("hidden", name !== "grid");
+  if (name === "grid") loadGrid();
+}
+
+function esc(s) {
+  return String(s || "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+async function searchPapers() {
+  const q = document.getElementById("q").value.trim();
+  if (!q) return;
+  const source = document.getElementById("source").value;
+  const oa = document.getElementById("oa").checked;
+  const status = document.getElementById("papers-status");
+  const list = document.getElementById("papers-list");
+  const prov = document.getElementById("papers-prov");
+  status.textContent = "Querying live EuropePMC & arXiv...";
+  list.innerHTML = "";
+  prov.textContent = "";
+  try {
+    const res = await fetch(`${API_BASE}/api/papers?q=${encodeURIComponent(q)}&source=${source}&oa=${oa}&limit=8`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "API error");
+    status.textContent = `Returned ${data.count} live papers (${data.europepmc_hit_count != null ? data.europepmc_hit_count.toLocaleString() + " EuropePMC hits" : "arXiv"}) at ${data.fetched_at}`;
+    prov.textContent = `SHA-256 provenance: ${data.provenance_sha256}`;
+    list.innerHTML = data.results.map((p, idx) => `
+      <div class="paper">
+        <div>
+          <span class="badge">${esc(p.source.toUpperCase())}</span>
+          ${p.open_access ? '<span class="badge">OPEN ACCESS</span>' : ''}
+          ${p.cited_by_count != null ? `<span class="badge">Citations: ${p.cited_by_count}</span>` : ''}
+        </div>
+        <h3><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a></h3>
+        <div class="meta">${esc(p.author_string)} · ${esc(p.journal)} · ${esc(p.published)}</div>
+        <div>
+          <button class="small" onclick="fetchCite('${esc(p.id)}', ${idx})">BibTeX / Harvard Cite</button>
+          ${p.pdf_url ? `<a class="small" style="margin-left:0.4rem;text-decoration:none" href="${esc(p.pdf_url)}" target="_blank" rel="noopener">Official PDF</a>` : ''}
+        </div>
+        <div id="cite-${idx}"></div>
+      </div>
+    `).join("");
+  } catch (err) {
+    status.textContent = "Error: " + err.message;
+  }
+}
+
+async function fetchCite(id, idx) {
+  const box = document.getElementById(`cite-${idx}`);
+  box.innerHTML = '<div class="meta">Fetching verified citation...</div>';
+  try {
+    const res = await fetch(`${API_BASE}/api/cite?id=${encodeURIComponent(id)}`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "Cite failed");
+    box.innerHTML = `<pre><strong>Harvard:</strong>\n${esc(data.citations.harvard)}\n\n<strong>BibTeX:</strong>\n${esc(data.citations.bibtex)}</pre>`;
+  } catch (err) {
+    box.innerHTML = `<div class="meta">Citation error: ${esc(err.message)}</div>`;
+  }
+}
+
+async function loadGrid() {
+  const status = document.getElementById("grid-status");
+  const kpis = document.getElementById("grid-kpis");
+  const bars = document.getElementById("grid-bars");
+  const prov = document.getElementById("grid-prov");
+  status.textContent = "Fetching live UK National Grid ESO Carbon Intensity...";
+  try {
+    const res = await fetch(`${API_BASE}/api/climate/grid`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "Grid API error");
+    const i = data.intensity_gco2_kwh || {};
+    status.textContent = `Window: ${data.from} -> ${data.to}`;
+    kpis.innerHTML = `
+      <div class="kpi-box"><div class="meta">Actual gCO2/kWh</div><div class="kpi-val">${i.actual ?? "N/A"}</div></div>
+      <div class="kpi-box"><div class="meta">Forecast gCO2/kWh</div><div class="kpi-val">${i.forecast ?? "N/A"}</div></div>
+      <div class="kpi-box"><div class="meta">Intensity Index</div><div class="kpi-val" style="text-transform:uppercase">${esc(i.index || "N/A")}</div></div>
+    `;
+    bars.innerHTML = (data.generationmix || []).map((g) => `
+      <div class="bar-row">
+        <div style="text-transform:capitalize">${esc(g.fuel)}</div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, g.perc || 0))}%"></div></div>
+        <div style="text-align:right">${g.perc}%</div>
+      </div>
+    `).join("");
+    prov.textContent = `SHA-256 provenance: ${data.provenance_sha256}`;
+  } catch (err) {
+    status.textContent = "Error: " + err.message;
+  }
+}
+
+searchPapers();
+</script>
+</body>
+</html>
